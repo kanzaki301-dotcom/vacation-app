@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>休み希望管理</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="休み管理" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0a0f;--surface:#13131a;--surface2:#1c1c26;--border:#252535;
+      --accent:#e8c56d;--accent2:#7b68c8;--plus:#52c994;--minus:#e06b7a;
+      --text:#ede8f5;--muted:#6b6882;--radius:14px;
+      --safe-top:env(safe-area-inset-top);--safe-bottom:env(safe-area-inset-bottom);
+    }
+    html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;-webkit-tap-highlight-color:transparent}
+    .app{min-height:100vh;padding-bottom:calc(80px + var(--safe-bottom))}
+    .header{background:linear-gradient(160deg,#13131a 0%,#0f0f1e 100%);border-bottom:1px solid var(--border);padding:calc(14px + var(--safe-top)) 20px 16px;position:sticky;top:0;z-index:20}
+    .brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+    .brand-icon{width:34px;height:34px;background:var(--accent);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px}
+    .brand-name{font-family:'Kaisei Decol',serif;font-size:15px;font-weight:700;color:var(--accent);letter-spacing:.04em}
+    .brand-mode{margin-left:auto;font-size:11px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 10px;color:var(--muted)}
+    .mode-screen{padding:32px 20px;display:flex;flex-direction:column;gap:16px}
+    .mode-title{font-family:'Kaisei Decol',serif;font-size:26px;font-weight:700;line-height:1.3;margin-bottom:8px}
+    .mode-title span{color:var(--accent)}
+    .mode-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px 20px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:16px}
+    .mode-card:active{transform:scale(.98);border-color:var(--accent)}
+    .mode-card-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .mode-card-icon.staff{background:linear-gradient(135deg,#2a2560,#3d3580)}
+    .mode-card-icon.admin{background:linear-gradient(135deg,#5a3a10,#7a5020)}
+    .mode-card-title{font-size:17px;font-weight:700}
+    .mode-card-sub{font-size:12px;color:var(--muted);margin-top:3px}
+    .mode-card-arrow{margin-left:auto;color:var(--muted);font-size:20px}
+    .name-screen{padding:32px 20px;display:flex;flex-direction:column;gap:16px}
+    .screen-title{font-size:20px;font-weight:700;margin-bottom:4px}
+    .screen-sub{font-size:13px;color:var(--muted);margin-bottom:8px}
+    .big-input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'Noto Sans JP',sans-serif;font-size:18px;padding:14px 18px;outline:none;transition:border-color .15s}
+    .big-input:focus{border-color:var(--accent2)}
+    .primary-btn{width:100%;padding:16px;border-radius:12px;border:none;background:var(--accent2);color:#fff;font-family:'Noto Sans JP',sans-serif;font-size:16px;font-weight:700;cursor:pointer}
+    .back-link{font-size:13px;color:var(--muted);background:transparent;border:none;cursor:pointer;text-align:left}
+    .cal-header{padding:0 20px;margin-bottom:12px}
+    .cal-month-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .cal-month-title{font-family:'Kaisei Decol',serif;font-size:22px;font-weight:700}
+    .nav-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+    .cal-info{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:4px}
+    .cal-info-row{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+    .cal-info-label{color:var(--muted)}
+    .cal-info-val{font-family:'DM Mono',monospace;font-weight:500}
+    .weekday-row{display:grid;grid-template-columns:repeat(7,1fr);padding:0 20px;margin-bottom:6px}
+    .weekday-label{text-align:center;font-size:11px;color:var(--muted);padding:4px 0}
+    .weekday-label.sun{color:var(--minus)}
+    .weekday-label.sat{color:#6b9fe0}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:0 20px}
+    .cal-day{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:1px solid transparent;transition:all .15s;background:var(--surface)}
+    .cal-day.empty{background:transparent;cursor:default;border:none}
+    .cal-day.today{border-color:var(--accent)!important}
+    .cal-day.holiday-public{background:#1e1520}
+    .cal-day.requested{background:linear-gradient(135deg,#2a2060,#3530a0);border-color:var(--accent2)}
+    .cal-day.approved{background:linear-gradient(135deg,#1a4030,#206040);border-color:var(--plus)}
+    .cal-day.rejected{background:linear-gradient(135deg,#3a1520,#501a25);border-color:var(--minus)}
+    .cal-day.over-limit{border-color:var(--minus)!important}
+    .cal-day.busy-period{background:#1a1020;opacity:.5}
+    .cal-day-num{font-size:13px;font-weight:700;line-height:1}
+    .cal-day.sun .cal-day-num{color:var(--minus)}
+    .cal-day.sat .cal-day-num{color:#6b9fe0}
+    .cal-day-dot{width:4px;height:4px;border-radius:50%;margin-top:2px}
+    .cal-day-count{font-size:9px;color:var(--muted);margin-top:1px;font-family:'DM Mono',monospace}
+    .cal-day.over-limit .cal-day-count{color:var(--minus)}
+    .day-panel{margin:12px 20px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+    .day-panel-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+    .day-panel-date{font-size:17px;font-weight:700}
+    .day-panel-close{background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+    .day-panel-body{padding:16px}
+    .request-btn{width:100%;padding:13px;border-radius:10px;border:none;font-family:'Noto Sans JP',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+    .request-btn.add{background:var(--accent2);color:#fff}
+    .request-btn.remove{background:var(--surface2);color:var(--minus);border:1px solid var(--minus)}
+    .over-warning{background:#2a1520;border:1px solid var(--minus);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--minus);margin-bottom:10px}
+    .lottery-btn{width:100%;padding:13px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--accent),#c8943d);color:#000;font-family:'Noto Sans JP',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px}
+    .admin-screen{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+    .section-title{font-size:12px;color:var(--muted);letter-spacing:.08em;font-weight:700;text-transform:uppercase;margin-bottom:2px}
+    .settings-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+    .setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
+    .setting-row:last-child{border-bottom:none}
+    .setting-label{font-size:14px;font-weight:500}
+    .setting-sub{font-size:11px;color:var(--muted);margin-top:2px}
+    .setting-control{display:flex;align-items:center;gap:8px}
+    .num-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+    .num-val{font-family:'DM Mono',monospace;font-size:16px;font-weight:500;min-width:24px;text-align:center}
+    .setting-select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Noto Sans JP',sans-serif;font-size:14px;padding:6px 10px;outline:none}
+    .pw-screen{padding:48px 20px;display:flex;flex-direction:column;gap:16px;align-items:center}
+    .pw-icon{width:64px;height:64px;background:linear-gradient(135deg,#5a3a10,#7a5020);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:8px}
+    .pw-title{font-size:20px;font-weight:700;text-align:center}
+    .pw-sub{font-size:13px;color:var(--muted);text-align:center}
+    .pw-input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Mono',monospace;font-size:22px;padding:16px 18px;outline:none;text-align:center;letter-spacing:.2em}
+    .pw-input:focus{border-color:var(--accent)}
+    .pw-error{font-size:13px;color:var(--minus);text-align:center}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+    .modal-overlay.hidden{display:none}
+    .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px calc(24px + var(--safe-bottom));width:100%;max-width:500px}
+    .modal-title{font-size:18px;font-weight:700;margin-bottom:16px}
+    .modal-btns{display:flex;gap:10px;margin-top:12px}
+    .modal-ok{flex:1;padding:14px;border-radius:10px;border:none;background:var(--accent2);color:#fff;font-family:'Noto Sans JP',sans-serif;font-size:15px;font-weight:700;cursor:pointer}
+    .modal-cancel{flex:1;padding:14px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Noto Sans JP',sans-serif;font-size:15px;cursor:pointer}
+    .tabs{display:flex;gap:6px;padding:0 20px;margin-bottom:12px}
+    .tab-btn{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;cursor:pointer}
+    .tab-btn.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+    .loading{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--muted);font-size:14px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header" id="header"></div>
+  <div id="main"></div>
+</div>
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+<script>
+// ── SUPABASE ──
+var SUPABASE_URL = "https://jysredritxqqzbfokczu.supabase.co";
+var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp5c3JlZHJpdHhxcXpiZm9rY3p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MTEzMDQsImV4cCI6MjA5Mzk4NzMwNH0.6OEEOIRMYy9R81UjiS7MWeXvnLhjxhnw9l6lLNiIZoo";
+var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+var MONTHS = [“1月”,“2月”,“3月”,“4月”,“5月”,“6月”,“7月”,“8月”,“9月”,“10月”,“11月”,“12月”];
+var DAYS_JP = [“日”,“月”,“火”,“水”,“木”,“金”,“土”];
+var HOLIDAYS = [“2026-01-01”,“2026-01-12”,“2026-02-11”,“2026-02-23”,“2026-03-20”,“2026-04-29”,“2026-05-03”,“2026-05-04”,“2026-05-05”,“2026-05-06”,“2026-07-20”,“2026-08-11”,“2026-09-21”,“2026-09-22”,“2026-09-23”,“2026-10-12”,“2026-11-03”,“2026-11-23”,“2026-12-23”];
+
+var view = “top”;
+var currentStaff = null; // {name, type}
+var calYear = new Date().getFullYear();
+var calMonth = new Date().getMonth();
+var selectedDate = null;
+var adminTab = “calendar”;
+
+// cache
+var cacheStaff = null;
+var cacheRequests = {}; // ds -> [{staff_name, status, id}]
+var cacheSchedules = {}; // ds -> [{title, id}]
+var cacheSettings = null;
+var cacheUsage = {}; // staff_name -> {sat, sunHoliday}
+
+// ── HELPERS ──
+function isHoliday(ds){return HOLIDAYS.indexOf(ds)>=0;}
+function isWeekendOrHoliday(ds){var d=new Date(ds);return d.getDay()===0||d.getDay()===6||isHoliday(ds);}
+function isSaturday(ds){var d=new Date(ds);return d.getDay()===6&&!isHoliday(ds);}
+function isSunOrHoliday(ds){var d=new Date(ds);return d.getDay()===0||isHoliday(ds);}
+function isBusyPeriod(ds){var d=new Date(ds);var m=d.getMonth()+1;return m===1||m===3||m===12;}
+function isBusyDate(ds){var d=new Date(ds);var m=d.getMonth()+1;var day=d.getDate();if(m===12&&day>=26)return true;if(m===1&&day===4)return true;return false;}
+function dateStr(y,m,d){return y+”-”+(m+1<10?“0”:””)+(m+1)+”-”+(d<10?“0”:””)+d;}
+function formatDate(ds){var d=new Date(ds);return (d.getMonth()+1)+“月”+d.getDate()+“日（”+DAYS_JP[d.getDay()]+”）”;}
+
+function getSettings(){return cacheSettings||{designer_count:4,assistant_count:3,designer_max:2,assistant_max:2,sat_days:2,sun_holiday_days:5,total_days:5,reset_month:4,password:“1234”};}
+
+function getStaffType(name){
+if(!cacheStaff) return “designer”;
+var s=cacheStaff.find(function(x){return x.name===name;});
+return s?s.type:“designer”;
+}
+
+function getRequestsForDate(ds){return cacheRequests[ds]||[];}
+function getSchedulesForDate(ds){return cacheSchedules[ds]||[];}
+
+function getUsage(name){return cacheUsage[name]||{sat:0,sunHoliday:0};}
+
+function isOverLimit(ds){
+var s=getSettings();
+var reqs=getRequestsForDate(ds);
+var designers=reqs.filter(function(r){return getStaffType(r.staff_name)===“designer”;}).length;
+var assistants=reqs.filter(function(r){return getStaffType(r.staff_name)===“assistant”;}).length;
+return designers>s.designer_max||assistants>s.assistant_max;
+}
+
+function canRequest(name, ds){
+var s=getSettings();
+var u=getUsage(name);
+if(isBusyPeriod(ds)||isBusyDate(ds)){
+var d=new Date(ds);return {ok:false,msg:(d.getMonth()+1)+“月は繁忙期のため申請できません”};
+}
+if(!isWeekendOrHoliday(ds)) return {ok:true};
+var total=u.sat+u.sunHoliday;
+if(total>=s.total_days) return {ok:false,msg:“年間の休暇上限（”+s.total_days+“回）に達しています”};
+if(isSaturday(ds)&&u.sat>=s.sat_days) return {ok:false,msg:“土曜の年間上限（”+s.sat_days+“回）に達しています”};
+if(isSunOrHoliday(ds)&&u.sunHoliday>=s.sun_holiday_days) return {ok:false,msg:“日・祝の年間上限（”+s.sun_holiday_days+“回）に達しています”};
+// 月2回チェック
+var d=new Date(ds);
+var y=d.getFullYear();var mo=d.getMonth();
+var monthCount=0;
+var daysInMonth=new Date(y,mo+1,0).getDate();
+for(var i=1;i<=daysInMonth;i++){
+var s2=dateStr(y,mo,i);
+if(s2===ds) continue;
+var reqs=getRequestsForDate(s2);
+var mine=reqs.find(function(r){return r.staff_name===name;});
+if(mine&&isWeekendOrHoliday(s2)) monthCount++;
+}
+if(monthCount>=2) return {ok:false,msg:“同じ月に2回以上の土日祝申請はできません”};
+// 連休チェック
+var prev=new Date(d);prev.setDate(d.getDate()-1);
+var next=new Date(d);next.setDate(d.getDate()+1);
+function ds2(dd){return dd.getFullYear()+”-”+(dd.getMonth()+1<10?“0”:””)+(dd.getMonth()+1)+”-”+(dd.getDate()<10?“0”:””)+dd.getDate();}
+var dow=d.getDay();
+if(dow===6){var nr=getRequestsForDate(ds2(next));if(nr.find(function(r){return r.staff_name===name;}))return {ok:false,msg:“土日の連休申請はできません”};}
+if(dow===0){var pr=getRequestsForDate(ds2(prev));if(pr.find(function(r){return r.staff_name===name;}))return {ok:false,msg:“土日の連休申請はできません”};}
+return {ok:true};
+}
+
+// ── DATA LOADING ──
+async function loadAll(){
+showLoading();
+await Promise.all([loadStaff(), loadSettings(), loadMonthRequests(), loadMonthSchedules(), loadUsage()]);
+render();
+}
+async function loadStaff(){
+var res=await sb.from(“staff”).select(”*”).order(“created_at”);
+if(res.data) cacheStaff=res.data;
+}
+async function loadSettings(){
+var res=await sb.from(“settings”).select(”*”).eq(“id”,1).single();
+if(res.data) cacheSettings=res.data;
+}
+async function loadMonthRequests(){
+var start=dateStr(calYear,calMonth,1);
+var end=dateStr(calYear,calMonth,new Date(calYear,calMonth+1,0).getDate());
+var res=await sb.from(“requests”).select(”*”).gte(“date”,start).lte(“date”,end);
+cacheRequests={};
+if(res.data){res.data.forEach(function(r){if(!cacheRequests[r.date])cacheRequests[r.date]=[];cacheRequests[r.date].push(r);});}
+}
+async function loadMonthSchedules(){
+var start=dateStr(calYear,calMonth,1);
+var end=dateStr(calYear,calMonth,new Date(calYear,calMonth+1,0).getDate());
+var res=await sb.from(“schedules”).select(”*”).gte(“date”,start).lte(“date”,end);
+cacheSchedules={};
+if(res.data){res.data.forEach(function(s){if(!cacheSchedules[s.date])cacheSchedules[s.date]=[];cacheSchedules[s.date].push(s);});}
+}
+async function loadUsage(){
+if(!currentStaff) return;
+var res=await sb.from(“requests”).select(”*”).eq(“staff_name”,currentStaff.name);
+var u={sat:0,sunHoliday:0};
+if(res.data){
+res.data.forEach(function(r){
+if(r.status===“rejected”) return;
+if(isSaturday(r.date)) u.sat++;
+else if(isSunOrHoliday(r.date)) u.sunHoliday++;
+});
+}
+cacheUsage[currentStaff.name]=u;
+}
+
+function showLoading(){
+document.getElementById(“main”).innerHTML=’<div class="loading">読み込み中…</div>’;
+}
+
+// ── RENDER ──
+function render(){
+var h=document.getElementById(“header”);
+var m=document.getElementById(“main”);
+if(view===“top”) renderTop(h,m);
+else if(view===“staffName”) renderStaffName(h,m);
+else if(view===“staffCal”) renderStaffCal(h,m);
+else if(view===“adminPW”) renderAdminPW(h,m);
+else if(view===“admin”) renderAdmin(h,m);
+}
+
+function renderTop(h,m){
+h.innerHTML=’<div class="brand"><div class="brand-icon">🌸</div><div class="brand-name">休み希望管理</div></div>’;
+m.innerHTML=’<div class="mode-screen">’
++’<div class="mode-title">おつかれさまです。<br><span>どちらですか？</span></div>’
++’<div class="mode-card" onclick="goStaffName()">’
++’<div class="mode-card-icon staff">👤</div>’
++’<div><div class="mode-card-title">スタッフ</div><div class="mode-card-sub">休み希望を入力する</div></div>’
++’<div class="mode-card-arrow">›</div></div>’
++’<div class="mode-card" onclick="view=\'adminPW\';render()">’
++’<div class="mode-card-icon admin">🔐</div>’
++’<div><div class="mode-card-title">管理者</div><div class="mode-card-sub">設定・抽選・カレンダー確認</div></div>’
++’<div class="mode-card-arrow">›</div></div>’
++’</div>’;
+}
+
+async function goStaffName(){view=“staffName”;showLoading();await loadStaff();render();}
+
+function renderStaffName(h,m){
+h.innerHTML=’<div class="brand"><div class="brand-icon">🌸</div><div class="brand-name">休み希望管理</div><div class="brand-mode">スタッフ</div></div>’;
+var list=cacheStaff||[];
+var listHTML=list.length===0
+?’<div style="color:var(--muted);font-size:14px;padding:16px 0">スタッフが登録されていません。<br>管理者に連絡してください。</div>’
+:list.map(function(s){
+return ‘<div class="mode-card" onclick="selectStaff(\''+s.name+'\',\''+s.type+'\')" style="margin-bottom:8px">’
++’<div class="mode-card-icon staff" style="font-size:14px;font-weight:700">’+s.name.charAt(0)+’</div>’
++’<div><div class="mode-card-title">’+s.name+’</div><div class="mode-card-sub">’+(s.type===“designer”?“デザイナー”:“アシスタント”)+’</div></div>’
++’<div class="mode-card-arrow">›</div></div>’;
+}).join(””);
+m.innerHTML=’<div class="name-screen"><div class="screen-title">名前を選んでください</div>’
++’<div class="screen-sub">自分の名前をタップしてください</div>’
++listHTML
++’<button class="back-link" onclick="view=\'top\';render()" style="margin-top:16px">← トップに戻る</button></div>’;
+}
+
+async function selectStaff(name,type){
+currentStaff={name:name,type:type};
+view=“staffCal”;
+showLoading();
+await Promise.all([loadMonthRequests(),loadMonthSchedules(),loadUsage()]);
+render();
+}
+
+function renderStaffCal(h,m){
+var s=getSettings();
+var u=getUsage(currentStaff.name);
+var remTotal=Math.max(0,s.total_days-(u.sat+u.sunHoliday));
+var remSat=Math.max(0,s.sat_days-u.sat);
+var remSun=Math.max(0,s.sun_holiday_days-u.sunHoliday);
+h.innerHTML=’<div class="brand"><div class="brand-icon">🌸</div><div class="brand-name">休み希望管理</div><div class="brand-mode">’+currentStaff.name+’</div></div>’;
+var html=’<div class="cal-header">’
++’<div class="cal-month-nav"><button class="nav-btn" onclick="changeCalMonth(-1)">‹</button>’
++’<div class="cal-month-title">’+calYear+‘年 ‘+MONTHS[calMonth]+’</div>’
++’<button class="nav-btn" onclick="changeCalMonth(1)">›</button></div>’
++’<div class="cal-info">’
++’<div class="cal-info-row"><span class="cal-info-label">年間残り回数</span><span class="cal-info-val" style="color:'+(remTotal<=1?'var(--minus)':'var(--plus)')+'">’+remTotal+’ / ‘+s.total_days+‘回</span></div>’
++’<div class="cal-info-row" style="margin-top:4px"><span class="cal-info-label">土曜残り</span><span class="cal-info-val" style="color:'+(remSat===0?'var(--minus)':'var(--text)')+'">’+remSat+’ / ‘+s.sat_days+‘回</span></div>’
++’<div class="cal-info-row" style="margin-top:4px"><span class="cal-info-label">日・祝残り</span><span class="cal-info-val" style="color:'+(remSun===0?'var(--minus)':'var(--text)')+'">’+remSun+’ / ‘+s.sun_holiday_days+‘回</span></div>’
++’<div class="cal-info-row" style="margin-top:4px"><span class="cal-info-label">⚠️ 繁忙期（申請不可）</span><span class="cal-info-val" style="color:var(--muted)">1・3・12月</span></div>’
++’</div></div>’
++’<div class="weekday-row">’+[“日”,“月”,“火”,“水”,“木”,“金”,“土”].map(function(d,i){return ‘<div class=“weekday-label’+(i===0?” sun”:i===6?” sat”:””)+’”>’+d+’</div>’;}).join(””)+’</div>’
++buildCalGrid(false);
+if(selectedDate) html+=buildDayPanel(false);
+html+=’<div style="padding:16px 20px 0"><button class="back-link" onclick="view=\'staffName\';render()">← 名前選択に戻る</button></div>’;
+m.innerHTML=html;
+}
+
+function buildCalGrid(isAdmin){
+var firstDay=new Date(calYear,calMonth,1).getDay();
+var daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+var today=new Date(); today.setHours(0,0,0,0);
+var html=’<div class="cal-grid">’;
+for(var i=0;i<firstDay;i++) html+=’<div class="cal-day empty"></div>’;
+for(var d=1;d<=daysInMonth;d++){
+var ds=dateStr(calYear,calMonth,d);
+var reqs=getRequestsForDate(ds);
+var count=reqs.length;
+var over=isOverLimit(ds);
+var dow=new Date(calYear,calMonth,d).getDay();
+var isToday=new Date(calYear,calMonth,d).getTime()===today.getTime();
+var isPub=isHoliday(ds);
+var isBusy=isBusyPeriod(ds)||isBusyDate(ds);
+var schedCount=getSchedulesForDate(ds).length;
+var myReq=(!isAdmin&&currentStaff)?reqs.find(function(r){return r.staff_name===currentStaff.name;}):null;
+var myStatus=myReq?myReq.status:””;
+var cls=“cal-day”;
+if(dow===0) cls+=” sun”;
+if(dow===6) cls+=” sat”;
+if(isPub) cls+=” holiday-public”;
+if(isBusy&&!isPub) cls+=” busy-period”;
+if(isToday) cls+=” today”;
+if(myStatus===“requested”) cls+=” requested”;
+else if(myStatus===“approved”) cls+=” approved”;
+else if(myStatus===“rejected”) cls+=” rejected”;
+if(over) cls+=” over-limit”;
+var dotColor=count>0?(over?“var(–minus)”:“var(–accent2)”):“transparent”;
+html+=’<div class="'+cls+'" onclick="selectDate(\''+ds+'\')"><div class="cal-day-num">’+d+’</div>’
++’<div class="cal-day-dot" style="background:'+dotColor+'"></div>’
++(schedCount>0?’<div style="width:4px;height:4px;border-radius:50%;background:#7b68c8;margin-top:1px"></div>’:’’)
++(count>0?’<div class="cal-day-count">’+count+‘人</div>’:’’)
++’</div>’;
+}
+html+=’</div>’;
+return html;
+}
+
+function buildDayPanel(isAdmin){
+var reqs=getRequestsForDate(selectedDate);
+var scheds=getSchedulesForDate(selectedDate);
+var s=getSettings();
+var designers=reqs.filter(function(r){return getStaffType(r.staff_name)===“designer”;});
+var assistants=reqs.filter(function(r){return getStaffType(r.staff_name)===“assistant”;});
+var dOver=designers.length>s.designer_max;
+var aOver=assistants.length>s.assistant_max;
+var anyOver=dOver||aOver;
+var myReq=(!isAdmin&&currentStaff)?reqs.find(function(r){return r.staff_name===currentStaff.name;}):null;
+var myStatus=myReq?myReq.status:””;
+
+var html=’<div class="day-panel"><div class="day-panel-header">’
++’<div class="day-panel-date">’+formatDate(selectedDate)+’</div>’
++’<button class="day-panel-close" onclick="selectedDate=null;render()">✕</button>’
++’</div><div class="day-panel-body">’;
+
+if(isAdmin){
+if(anyOver){
+var w=[];
+if(dOver) w.push(“デザイナー: “+designers.length+“名（上限”+s.designer_max+“名）”);
+if(aOver) w.push(“アシスタント: “+assistants.length+“名（上限”+s.assistant_max+“名）”);
+html+=’<div class="over-warning">⚠️ 上限超え: ‘+w.join(” / “)+’</div>’;
+html+=’<button class="lottery-btn" onclick="runLottery()">🎲 抽選する</button>’;
+}
+if(scheds.length>0){
+html+=’<div style="margin-bottom:10px">’;
+scheds.forEach(function(sc){
+html+=’<div style="display:flex;align-items:center;justify-content:space-between;background:#2a2060;border-radius:8px;padding:7px 10px;margin-bottom:4px;font-size:13px;color:#c0b8f0">’
++’<span>📌 ‘+sc.title+’</span>’
++’<button onclick="removeSchedule(\''+sc.id+'\')" style="font-size:11px;color:var(--minus);background:transparent;border:none;cursor:pointer">削除</button>’
++’</div>’;
+});
+html+=’</div>’;
+}
+html+=’<button onclick="openAddSchedule()" style="width:100%;padding:10px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:\'Noto Sans JP\',sans-serif;font-size:13px;cursor:pointer;margin-bottom:12px">＋ 予定を追加</button>’;
+if(designers.length>0){
+html+=’<div style="font-size:11px;color:var(--muted);margin-bottom:4px">デザイナー（上限’+s.designer_max+‘名）</div>’;
+designers.forEach(function(r){
+var stLabel=r.status===“approved”?“✅ 承認”:r.status===“rejected”?“❌ 非承認”:“⏳ 希望中”;
+var stColor=r.status===“approved”?“var(–plus)”:r.status===“rejected”?“var(–minus)”:“var(–muted)”;
+html+=’<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:8px;padding:8px 12px;margin-bottom:4px;font-size:13px"><span>’+r.staff_name+’</span><span style="color:'+stColor+'">’+stLabel+’</span></div>’;
+});
+}
+if(assistants.length>0){
+html+=’<div style="font-size:11px;color:var(--muted);margin-bottom:4px;margin-top:8px">アシスタント（上限’+s.assistant_max+‘名）</div>’;
+assistants.forEach(function(r){
+var stLabel=r.status===“approved”?“✅ 承認”:r.status===“rejected”?“❌ 非承認”:“⏳ 希望中”;
+var stColor=r.status===“approved”?“var(–plus)”:r.status===“rejected”?“var(–minus)”:“var(–muted)”;
+html+=’<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:8px;padding:8px 12px;margin-bottom:4px;font-size:13px"><span>’+r.staff_name+’</span><span style="color:'+stColor+'">’+stLabel+’</span></div>’;
+});
+}
+if(reqs.length===0&&scheds.length===0) html+=’<div style="color:var(--muted);font-size:13px">希望者・予定なし</div>’;
+} else {
+if(scheds.length>0){
+html+=’<div style="margin-bottom:12px">’;
+html+=’<div style="font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin-bottom:6px">📌 この日の予定</div>’;
+scheds.forEach(function(sc){
+html+=’<div style="background:#2a2060;border-radius:8px;padding:8px 12px;font-size:13px;color:#c0b8f0;margin-bottom:4px">’+sc.title+’</div>’;
+});
+html+=’</div>’;
+}
+var statusLabel=myStatus===“approved”?“✅ 承認済み”:myStatus===“rejected”?“❌ 非承認”:myStatus===“requested”?“⏳ 希望申請中”:“未申請”;
+var statusColor=myStatus===“approved”?“var(–plus)”:myStatus===“rejected”?“var(–minus)”:myStatus===“requested”?”#a09de0”:“var(–muted)”;
+html+=’<div style="margin-bottom:10px"><span style="background:var(--surface2);color:'+statusColor+';border-radius:20px;padding:4px 12px;font-size:12px;font-weight:700">’+statusLabel+’</span></div>’;
+html+=’<div style="font-size:13px;color:var(--muted);margin-bottom:12px">デザイナー: ‘+designers.length+’/’+s.designer_max+‘名 ／ アシスタント: ‘+assistants.length+’/’+s.assistant_max+‘名</div>’;
+if(myStatus===“requested”){
+html+=’<button class="request-btn remove" onclick="removeRequest()">希望を取り消す</button>’;
+} else if(!myStatus){
+if(isBusyPeriod(selectedDate)||isBusyDate(selectedDate)){
+html+=’<div style="background:#2a1520;border:1px solid var(--minus);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--minus)">🚫 繁忙期のため申請できません（1・3・12月）</div>’;
+} else {
+html+=’<button class="request-btn add" onclick="addRequest()">休み希望を申請する</button>’;
+}
+} else {
+html+=’<div style="font-size:13px;color:var(--muted)">管理者が確定しました</div>’;
+}
+}
+html+=’</div></div>’;
+return html;
+}
+
+function selectDate(ds){selectedDate=selectedDate===ds?null:ds;render();}
+async function changeCalMonth(dir){
+calMonth+=dir;
+if(calMonth<0){calMonth=11;calYear–;}
+if(calMonth>11){calMonth=0;calYear++;}
+selectedDate=null;
+showLoading();
+await Promise.all([loadMonthRequests(),loadMonthSchedules()]);
+render();
+}
+
+// ── REQUEST ACTIONS ──
+async function addRequest(){
+if(!currentStaff||!selectedDate) return;
+if(isBusyPeriod(selectedDate)||isBusyDate(selectedDate)){
+var d=new Date(selectedDate);alert((d.getMonth()+1)+“月は繁忙期のため申請できません”);return;
+}
+if(isWeekendOrHoliday(selectedDate)){
+var check=canRequest(currentStaff.name,selectedDate);
+if(!check.ok){alert(check.msg);return;}
+}
+var res=await sb.from(“requests”).insert({staff_name:currentStaff.name,date:selectedDate,status:“requested”});
+if(res.error){alert(“エラーが発生しました”);return;}
+await Promise.all([loadMonthRequests(),loadUsage()]);
+render();
+}
+async function removeRequest(){
+if(!currentStaff||!selectedDate) return;
+var reqs=getRequestsForDate(selectedDate);
+var mine=reqs.find(function(r){return r.staff_name===currentStaff.name&&r.status===“requested”;});
+if(!mine) return;
+await sb.from(“requests”).delete().eq(“id”,mine.id);
+await Promise.all([loadMonthRequests(),loadUsage()]);
+render();
+}
+
+// ── LOTTERY ──
+async function runLottery(){
+if(!selectedDate) return;
+var s=getSettings();
+var reqs=getRequestsForDate(selectedDate);
+var designers=reqs.filter(function(r){return getStaffType(r.staff_name)===“designer”;});
+var assistants=reqs.filter(function(r){return getStaffType(r.staff_name)===“assistant”;});
+function shuffle(arr){for(var i=arr.length-1;i>0;i–){var j=Math.floor(Math.random()*(i+1));var tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;}return arr;}
+shuffle(designers);shuffle(assistants);
+var approved=[];var rejected=[];
+designers.slice(0,s.designer_max).forEach(function(r){approved.push(r);});
+designers.slice(s.designer_max).forEach(function(r){rejected.push(r);});
+assistants.slice(0,s.assistant_max).forEach(function(r){approved.push(r);});
+assistants.slice(s.assistant_max).forEach(function(r){rejected.push(r);});
+// update all
+for(var i=0;i<approved.length;i++) await sb.from(“requests”).update({status:“approved”}).eq(“id”,approved[i].id);
+for(var i=0;i<rejected.length;i++) await sb.from(“requests”).update({status:“rejected”}).eq(“id”,rejected[i].id);
+await loadMonthRequests();
+var resultText=”【抽選結果】”+formatDate(selectedDate)+”\n\n”;
+resultText+=“✅ 承認: “+(approved.map(function(r){return r.staff_name;}).join(”、”)||“なし”)+”\n”;
+resultText+=“❌ 非承認: “+(rejected.map(function(r){return r.staff_name;}).join(”、”)||“なし”);
+openModal(’<div class="modal-title">🎲 抽選完了</div>’
++’<div style="background:var(--surface2);border-radius:10px;padding:14px;font-size:14px;line-height:1.8;white-space:pre-wrap">’+resultText+’</div>’
++’<div style="font-size:12px;color:var(--muted);margin-top:8px">コピーしてLINEに貼り付けてください</div>’
++’<div class="modal-btns"><button class="modal-cancel" onclick="closeModal()">閉じる</button>’
++’<button class="modal-ok" onclick="copyResult(\''+encodeURIComponent(resultText)+'\')">📋 コピー</button></div>’);
+render();
+}
+function copyResult(encoded){
+var text=decodeURIComponent(encoded);
+if(navigator.clipboard){navigator.clipboard.writeText(text);}
+else{var el=document.createElement(“textarea”);el.value=text;document.body.appendChild(el);el.select();document.execCommand(“copy”);document.body.removeChild(el);}
+alert(“コピーしました！LINEに貼り付けてください”);
+}
+
+// ── SCHEDULES ──
+function openAddSchedule(){
+openModal(’<div class="modal-title">📌 予定を追加</div>’
++’<div style="font-size:13px;color:var(--muted);margin-bottom:12px">’+formatDate(selectedDate)+’</div>’
++’<input class="big-input" id="scheduleInput" type="text" placeholder="例: デザイナーミーティング" />’
++’<div class="modal-btns"><button class="modal-cancel" onclick="closeModal()">キャンセル</button>’
++’<button class="modal-ok" onclick="addSchedule()">追加する</button></div>’);
+setTimeout(function(){var el=document.getElementById(“scheduleInput”);if(el)el.focus();},100);
+}
+async function addSchedule(){
+var val=document.getElementById(“scheduleInput”).value.trim();
+if(!val)return;
+await sb.from(“schedules”).insert({date:selectedDate,title:val});
+closeModal();
+await loadMonthSchedules();
+render();
+}
+async function removeSchedule(id){
+await sb.from(“schedules”).delete().eq(“id”,id);
+await loadMonthSchedules();
+render();
+}
+
+// ── ADMIN ──
+function renderAdminPW(h,m){
+h.innerHTML=’<div class="brand"><div class="brand-icon">🌸</div><div class="brand-name">休み希望管理</div><div class="brand-mode">管理者</div></div>’;
+m.innerHTML=’<div class="pw-screen"><div class="pw-icon">🔐</div>’
++’<div class="pw-title">管理者パスワード</div>’
++’<div class="pw-sub">パスワードを入力してください</div>’
++’<input class="pw-input" type="password" id="pwInput" placeholder="••••" />’
++’<div class="pw-error" id="pwError" style="display:none">パスワードが違います</div>’
++’<button class="primary-btn" onclick="checkPW()">ログイン</button>’
++’<button class="back-link" onclick="view=\'top\';render()">← トップに戻る</button></div>’;
+setTimeout(function(){var el=document.getElementById(“pwInput”);if(el)el.focus();},100);
+}
+async function checkPW(){
+var s=getSettings();
+var val=document.getElementById(“pwInput”).value;
+if(val===s.password){view=“admin”;showLoading();await Promise.all([loadStaff(),loadMonthRequests(),loadMonthSchedules()]);render();}
+else{var e=document.getElementById(“pwError”);if(e)e.style.display=“block”;}
+}
+
+function renderAdmin(h,m){
+h.innerHTML=’<div class="brand"><div class="brand-icon">🌸</div><div class="brand-name">休み希望管理</div><div class="brand-mode">管理者</div></div>’;
+var tabs=’<div class="tabs">’
++’<button class=“tab-btn’+(adminTab===“calendar”?” active”:””)+’” onclick=“adminTab='calendar';render()”>📅 カレンダー</button>’
++’<button class=“tab-btn’+(adminTab===“settings”?” active”:””)+’” onclick=“adminTab='settings';render()”>⚙️ 設定</button>’
++’</div>’;
+var content=””;
+if(adminTab===“calendar”){
+content=’<div class="cal-header"><div class="cal-month-nav"><button class="nav-btn" onclick="changeCalMonth(-1)">‹</button>’
++’<div class="cal-month-title">’+calYear+‘年 ‘+MONTHS[calMonth]+’</div>’
++’<button class="nav-btn" onclick="changeCalMonth(1)">›</button></div></div>’
++buildAdminListCal();
+} else {
+content=buildSettingsHTML();
+}
+m.innerHTML=tabs+content+’<div style="padding:16px 20px 0"><button class="back-link" onclick="view=\'top\';render()">← トップに戻る</button></div>’;
+}
+
+function buildAdminListCal(){
+var daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+var today=new Date(); today.setHours(0,0,0,0);
+var html=’<div style="padding:0 20px;display:flex;flex-direction:column;gap:6px">’;
+for(var d=1;d<=daysInMonth;d++){
+var ds=dateStr(calYear,calMonth,d);
+var reqs=getRequestsForDate(ds);
+var scheds=getSchedulesForDate(ds);
+var count=reqs.length;
+var over=isOverLimit(ds);
+var dow=new Date(calYear,calMonth,d).getDay();
+var isToday=new Date(calYear,calMonth,d).getTime()===today.getTime();
+var isPub=isHoliday(ds);
+var isBusy=isBusyPeriod(ds)||isBusyDate(ds);
+var dowColor=dow===0?“var(–minus)”:dow===6?”#6b9fe0”:“var(–text)”;
+var borderColor=over?“var(–minus)”:isToday?“var(–accent)”:“var(–border)”;
+var bgColor=isPub?”#1a1020”:dow===0?”#150f0f”:dow===6?”#0f111a”:isBusy?”#120e18”:“var(–surface)”;
+html+=’<div style="background:'+bgColor+';border:1px solid '+borderColor+';border-radius:12px;overflow:hidden">’;
+html+=’<div style="display:flex;align-items:center;padding:10px 14px;gap:10px;cursor:pointer" onclick="toggleAdminDay(\''+ds+'\')">’
++’<div style="min-width:36px;text-align:center">’
++’<div style="font-size:20px;font-weight:900;color:'+dowColor+'">’+d+’</div>’
++’<div style="font-size:10px;color:var(--muted)">’+DAYS_JP[dow]+’</div>’
++’</div>’
++’<div style="flex:1;display:flex;flex-direction:column;gap:3px">’;
+scheds.forEach(function(sc){
+html+=’<div style="background:#2a2060;border-radius:5px;padding:3px 8px;font-size:12px;color:#c0b8f0">📌 ‘+sc.title+’</div>’;
+});
+if(isBusy) html+=’<div style="font-size:11px;color:var(--muted)">🚫 繁忙期</div>’;
+if(count>0){
+var chips=reqs.map(function(r){
+var bg=r.status===“approved”?”#1a3a28”:r.status===“rejected”?”#3a1520”:”#1e1e3a”;
+var col=r.status===“approved”?“var(–plus)”:r.status===“rejected”?“var(–minus)”:”#a09de0”;
+var icon=r.status===“approved”?“✅”:r.status===“rejected”?“❌”:“⏳”;
+return ‘<span style="display:inline-block;background:'+bg+';border-radius:5px;padding:2px 7px;font-size:11px;color:'+col+';margin-right:3px">’+icon+’ ‘+r.staff_name+’</span>’;
+}).join(””);
+html+=’<div style="display:flex;flex-wrap:wrap;gap:2px">’+chips+’</div>’;
+}
+html+=’</div>’;
+html+=’<div style="display:flex;align-items:center;gap:6px">’;
+if(over) html+=’<div style="font-size:10px;background:#3a1520;color:var(--minus);border-radius:5px;padding:2px 6px">超過</div>’;
+else if(count>0) html+=’<div style="font-size:10px;color:var(--muted)">’+count+‘人</div>’;
+html+=’<button onclick="event.stopPropagation();selectedDate=\''+ds+'\';openAddSchedule()" style="width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center">＋</button>’;
+html+=’</div></div>’;
+if(selectedDate===ds){
+html+=’<div style="border-top:1px solid var(--border);padding:12px 14px;background:var(--surface2)">’+buildDayPanel(true).replace(’<div class="day-panel">’,’’).replace(’</div>’,’’).replace(’<div class="day-panel-header">’,’’).replace(’<div class="day-panel-date">’+formatDate(selectedDate)+’</div>’,’’).replace(’<button class="day-panel-close" onclick="selectedDate=null;render()">✕</button>’,’’).replace(’</div><div class="day-panel-body">’,’’)+’</div>’;
+// 上の文字列置換より直接パネルbodyだけ使う
+}
+html+=’</div>’;
+}
+html+=’</div>’;
+return html;
+}
+
+function toggleAdminDay(ds){selectedDate=selectedDate===ds?null:ds;render();}
+
+function buildSettingsHTML(){
+var s=getSettings();
+var list=cacheStaff||[];
+return ‘<div class="admin-screen">’
++’<div class="section-title">人数・上限設定</div>’
++’<div class="settings-card">’
++makeNumRow(“デザイナー人数”,“designer_count”,s.designer_count)
++makeNumRow(“アシスタント人数”,“assistant_count”,s.assistant_count)
++makeNumRow(“デザイナー休み上限”,“designer_max”,s.designer_max,“同日最大被り数”)
++makeNumRow(“アシスタント休み上限”,“assistant_max”,s.assistant_max,“同日最大被り数”)
++’</div>’
++’<div class="section-title" style="margin-top:8px">土日祝休暇設定（年間）</div>’
++’<div class="settings-card">’
++makeNumRow(“年間取得上限”,“total_days”,s.total_days,“1〜12月の合計上限回数”)
++makeNumRow(“土曜の年間上限”,“sat_days”,s.sat_days,“土曜のみの最大取得回数”)
++makeNumRow(“日・祝の年間上限”,“sun_holiday_days”,s.sun_holiday_days,“日曜・祝日の最大取得回数”)
++’<div class="setting-row"><div><div class="setting-label">リセット月</div></div>’
++’<select class="setting-select" onchange="updateSetting(\'reset_month\',parseInt(this.value))">’
++[1,2,3,4,5,6,7,8,9,10,11,12].map(function(mo){return ‘<option value=”’+mo+’”’+(s.reset_month===mo?” selected”:””)+’>’+mo+‘月</option>’;}).join(””)
++’</select></div>’
++’</div>’
++’<div class="section-title" style="margin-top:8px">パスワード変更</div>’
++’<div class="settings-card"><div class="setting-row"><div class="setting-label">現在: ‘+s.password+’</div>’
++’<button style="font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer" onclick="changePW()">変更</button></div></div>’
++’<div class="section-title" style="margin-top:8px">スタッフ管理</div>’
++’<div class="settings-card">’
++list.map(function(st,i){
+return ‘<div class="setting-row"><div><div class="setting-label">’+st.name+’</div>’
++’<div class="setting-sub">’+(st.type===“designer”?“デザイナー”:“アシスタント”)+’</div></div>’
++’<button style="font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--minus);background:transparent;color:var(--minus);cursor:pointer" onclick="removeStaff(\''+st.id+'\')">削除</button></div>’;
+}).join(””)
++’<div class="setting-row" style="gap:8px;flex-wrap:wrap">’
++’<input id="newStaffName" class="big-input" style="flex:1;min-width:100px;font-size:14px;padding:10px 12px" placeholder="名前" />’
++’<select id="newStaffType" class="setting-select"><option value="designer">デザイナー</option><option value="assistant">アシスタント</option></select>’
++’<button style="padding:10px 14px;border-radius:8px;border:none;background:var(--accent2);color:#fff;font-family:\'Noto Sans JP\',sans-serif;font-size:13px;font-weight:700;cursor:pointer" onclick="addStaffAdmin()">追加</button>’
++’</div></div></div>’;
+}
+
+function makeNumRow(label,key,val,sub){
+return ‘<div class="setting-row"><div><div class="setting-label">’+label+’</div>’+(sub?’<div class="setting-sub">’+sub+’</div>’:’’)+’</div>’
++’<div class="setting-control">’
++’<button class="num-btn" onclick="updateSetting(\''+key+'\','+(val-1)+')">−</button>’
++’<span class="num-val">’+val+’</span>’
++’<button class="num-btn" onclick="updateSetting(\''+key+'\','+(val+1)+')">＋</button>’
++’</div></div>’;
+}
+async function updateSetting(key,val){
+if(val<0)return;
+var update={};update[key]=val;
+await sb.from(“settings”).update(update).eq(“id”,1);
+await loadSettings();render();
+}
+function changePW(){
+openModal(’<div class="modal-title">パスワード変更</div>’
++’<input class="big-input" id="newPW" type="text" placeholder="新しいパスワード" style="margin-bottom:4px"/>’
++’<div class="modal-btns"><button class="modal-cancel" onclick="closeModal()">キャンセル</button>’
++’<button class="modal-ok" onclick="savePW()">変更する</button></div>’);
+}
+async function savePW(){
+var val=document.getElementById(“newPW”).value.trim();
+if(!val)return;
+await sb.from(“settings”).update({password:val}).eq(“id”,1);
+await loadSettings();closeModal();render();
+}
+async function addStaffAdmin(){
+var name=document.getElementById(“newStaffName”).value.trim();
+var type=document.getElementById(“newStaffType”).value;
+if(!name)return;
+await sb.from(“staff”).insert({name:name,type:type});
+await loadStaff();render();
+}
+async function removeStaff(id){
+if(!confirm(“このスタッフを削除しますか？”))return;
+await sb.from(“staff”).delete().eq(“id”,id);
+await loadStaff();render();
+}
+
+function openModal(html){document.getElementById(“modalContent”).innerHTML=html;document.getElementById(“modalOverlay”).classList.remove(“hidden”);}
+function closeModal(){document.getElementById(“modalOverlay”).classList.add(“hidden”);}
+
+// ── INIT ──
+
+window.onerror = function(msg,src,line,col,err){
+  document.body.innerHTML='<div style="color:white;padding:20px;font-size:14px;background:#111">エラー: '+msg+'<br>行: '+line+'</div>';
+};
+loadAll();
+</script>
+
+</body>
+</html>
